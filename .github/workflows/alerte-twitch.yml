@@ -1,0 +1,42 @@
+name: Alerte Twitch
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: alerte-twitch
+  cancel-in-progress: false
+
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Vérifier les lives
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          TWITCH_CLIENT_ID: ${{ secrets.TWITCH_CLIENT_ID }}
+          TWITCH_CLIENT_SECRET: ${{ secrets.TWITCH_CLIENT_SECRET }}
+          STREAMERS: ${{ vars.STREAMERS }}
+          MENTION: ${{ vars.MENTION }}
+        run: python alerte_twitch.py
+
+      - name: Sauvegarder les lives déjà annoncés
+        run: |
+          if [ -n "$(git status --porcelain deja_annonces.json)" ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add deja_annonces.json
+            git commit -m "Mise à jour des lives annoncés"
+            git push
+          fi
